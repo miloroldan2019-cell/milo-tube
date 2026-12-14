@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MiloTube</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: #0f0f0f; color: #f1f1f1; font-family: Arial, sans-serif; }
+    header { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; background: #181818; border-bottom: 1px solid #303030; }
+    .header-actions { display: flex; align-items: center; gap: 16px; }
+    .logo { color: #fff; font-size: 20px; font-weight: 700; }
+    .logo span { background: #ff0033; border-radius: 6px; padding: 2px 7px; margin-right: 8px; }
+    main { max-width: 1400px; margin: 0 auto; padding: 24px; }
+    .auth { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    .auth-card { width: min(390px, 100%); background: #181818; border: 1px solid #303030; border-radius: 12px; padding: 28px; }
+    .auth-card h1 { margin: 0 0 22px; text-align: center; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; margin-bottom: 7px; color: #ccc; font-size: 14px; }
+    .field input { width: 100%; height: 42px; border: 1px solid #444; border-radius: 7px; background: #101010; color: #fff; padding: 0 12px; }
+    .primary { width: 100%; height: 42px; border: 0; border-radius: 7px; background: #ff0033; color: #fff; font-weight: 700; cursor: pointer; }
+    .primary:disabled { opacity: .65; cursor: wait; }
+    .switch, .logout, .guest { border: 0; background: transparent; color: #aaa; cursor: pointer; }
+    .switch { display: block; margin: 16px auto 0; }
+    .guest { display: block; width: 100%; margin-top: 8px; padding: 10px; color: #ddd; }
+    .logout { color: #ddd; }
+    .error { min-height: 20px; color: #ff6b6b; font-size: 13px; margin-top: 10px; text-align: center; }
+    .home-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
+    .home-heading h1 { margin: 0 0 6px; font-size: 24px; }
+    .home-heading p { margin: 0; color: #aaa; }
+    .create-channel { width: auto; padding: 0 18px; white-space: nowrap; }
+    .panel { margin-bottom: 28px; padding: 22px; background: #181818; border: 1px solid #303030; border-radius: 12px; }
+    .panel h2 { margin: 0 0 18px; }
+    .panel-form { max-width: 560px; }
+    .panel-form textarea { width: 100%; min-height: 90px; resize: vertical; border: 1px solid #444; border-radius: 7px; background: #101010; color: #fff; padding: 12px; font: inherit; }
+    .panel-form input[type="file"] { width: 100%; color: #ccc; padding: 10px 0; }
+    @media (max-width: 520px) {
+      header { padding: 0 14px; }
+      main { padding: 18px 14px; }
+      .home-heading { align-items: flex-start; flex-direction: column; }
+    }
+    #videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 24px 16px; }
+    .card { min-width: 0; cursor: pointer; }
+    video { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 12px; object-fit: contain; }
+    .title { margin: 10px 0 5px; font-size: 16px; font-weight: 700; }
+    .meta { color: #aaa; font-size: 13px; }
+    .empty { grid-column: 1/-1; text-align: center; color: #aaa; padding: 80px 20px; }
+  </style>
+</head>
+<body>
+  <section id="auth" class="auth">
+    <form id="auth-form" class="auth-card">
+      <h1 id="auth-title">Iniciar sesión</h1>
+      <div id="email-field" class="field" hidden>
+        <label for="email">Correo electrónico</label>
+        <input id="email" type="email" autocomplete="email">
+      </div>
+      <div class="field">
+        <label for="username">Usuario o correo</label>
+        <input id="username" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="password">Contraseña</label>
+        <input id="password" type="password" autocomplete="current-password" minlength="6" required>
+      </div>
+      <button class="primary" type="submit" id="auth-submit">Iniciar sesión</button>
+      <button class="switch" type="button" id="auth-switch">Crear una cuenta</button>
+      <button class="guest" type="button" id="browse-guest">Entrar como invitado</button>
+      <div id="auth-error" class="error"></div>
+    </form>
+  </section>
+  <div id="app" hidden>
+    <header>
+      <div class="logo"><span>▶</span>MiloTube</div>
+      <div class="header-actions">
+        <button class="logout" id="logout" type="button">Salir</button>
+      </div>
+    </header>
+    <main>
+      <section class="home-heading">
+        <div><h1>Inicio</h1><p>Todos los videos de MiloTube</p></div>
+        <button class="primary create-channel" id="channel-action" type="button">Crear tu canal</button>
+      </section>
+      <section class="panel" id="channel-panel" hidden>
+        <form class="panel-form" id="channel-form" hidden>
+          <h2>Creá tu canal</h2>
+          <div class="field">
+            <label for="channel-name">Nombre del canal</label>
+            <input id="channel-name" maxlength="50" required>
+          </div>
+          <div class="field">
+            <label for="channel-description">Descripción (opcional)</label>
+            <textarea id="channel-description" maxlength="500"></textarea>
+          </div>
+          <button class="primary" type="submit">Crear canal</button>
+          <div class="error" id="channel-error"></div>
+        </form>
+        <form class="panel-form" id="upload-form" hidden>
+          <h2>Subí un video a tu canal</h2>
+          <div class="field">
+            <label for="video-title">Título</label>
+            <input id="video-title" maxlength="100" required>
+          </div>
+          <div class="field">
+            <label for="video-description">Descripción (opcional)</label>
+            <textarea id="video-description" maxlength="5000"></textarea>
+          </div>
+          <div class="field">
+            <label for="video-file">Archivo de video (MP4, WebM, MOV o M4V; hasta 1 GB)</label>
+            <input id="video-file" type="file" accept=".mp4,.webm,.mov,.m4v,video/mp4,video/webm,video/quicktime" required>
+          </div>
+          <button class="primary" id="upload-submit" type="submit">Subir video</button>
+          <div class="error" id="upload-error"></div>
+        </form>
+      </section>
+      <div id="videos"></div>
+    </main>
+  </div>
+  <script>
+    let isRegister = false;
+    let accessModeChosen = false;
+    let currentUser = null;
+    const auth = document.getElementById('auth');
+    const app = document.getElementById('app');
+    const channelPanel = document.getElementById('channel-panel');
+
+    function showApp(user) {
+      auth.hidden = true;
+      app.hidden = false;
+      currentUser = user;
+      if (user) localStorage.setItem('milotube_user', JSON.stringify(user));
+      document.getElementById('logout').textContent = user ? 'Cerrar sesión' : 'Salir';
+      document.getElementById('channel-action').textContent =
+        user && user.channel_name ? 'Subir video' : 'Crear tu canal';
+      loadVideos();
+    }
+
+    let savedUser = null;
+    try {
+      savedUser = JSON.parse(localStorage.getItem('milotube_user') || 'null');
+    } catch {
+      localStorage.removeItem('milotube_user');
+    }
+    if (savedUser && savedUser.token) {
+      fetch('/api/auth/session', {
+        headers: { Authorization: `Bearer ${savedUser.token}` },
+      }).then(async (response) => {
+        if (!response.ok) throw new Error('Sesión vencida');
+        return response.json();
+      }).then((user) => {
+        if (!accessModeChosen) showApp(user);
+      }).catch(() => localStorage.removeItem('milotube_user'));
+    } else if (savedUser) {
+      localStorage.removeItem('milotube_user');
+    }
+
+    document.getElementById('browse-guest').addEventListener('click', () => {
+      accessModeChosen = true;
+      localStorage.removeItem('milotube_user');
+      showApp(null);
+    });
+
+    document.getElementById('channel-action').addEventListener('click', () => {
+      if (!currentUser) {
+        app.hidden = true;
+        auth.hidden = false;
+        document.getElementById('auth-error').textContent =
+          'Iniciá sesión o creá una cuenta para publicar videos.';
+        return;
+      }
+      const hasChannel = Boolean(currentUser.channel_name);
+      document.getElementById('channel-form').hidden = hasChannel;
+      document.getElementById('upload-form').hidden = !hasChannel;
+      document.getElementById('channel-panel').hidden = false;
+      channelPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    document.getElementById('channel-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const error = document.getElementById('channel-error');
+      error.textContent = 'Creando canal...';
+      try {
+        const response = await fetch('/api/channels', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${currentUser.token}`,
+          },
+          body: JSON.stringify({
+            name: document.getElementById('channel-name').value.trim(),
+            description: document.getElementById('channel-description').value.trim(),
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'No se pudo crear el canal.');
+        currentUser = { ...data, token: currentUser.token };
+        localStorage.setItem('milotube_user', JSON.stringify(currentUser));
+        document.getElementById('channel-form').hidden = true;
+        document.getElementById('upload-form').hidden = false;
+        document.getElementById('channel-action').textContent = 'Subir video';
+      } catch (problem) {
+        error.textContent = problem.message;
+      }
+    });
+
+    document.getElementById('upload-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const error = document.getElementById('upload-error');
+      const file = document.getElementById('video-file').files[0];
+      if (!file) {
+        error.textContent = 'Elegí un archivo de video.';
+        return;
+      }
+      if (file.size > 1024 * 1024 * 1024) {
+        error.textContent = 'El video supera el límite de 1 GB.';
+        return;
+      }
+      const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+      const allowedExtensions = ['.mp4', '.webm', '.mov', '.m4v'];
+      if (!allowedExtensions.includes(extension)) {
+        error.textContent = 'Formato no compatible. Usá MP4, WebM, MOV o M4V.';
+        return;
+      }
+
+      const submit = document.getElementById('upload-submit');
+      submit.disabled = true;
+      submit.textContent = 'Subiendo...';
+      error.textContent = '';
+      try {
+        const query = new URLSearchParams({
+          title: document.getElementById('video-title').value.trim(),
+          description: document.getElementById('video-description').value.trim(),
+        });
+        const response = await fetch(`/api/videos?${query}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': file.type || 'application/octet-stream',
+            Authorization: `Bearer ${currentUser.token}`,
+            'X-File-Extension': extension,
+          },
+          body: file,
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'No se pudo subir el video.');
+        document.getElementById('upload-form').reset();
+        document.getElementById('channel-panel').hidden = true;
+        await loadVideos();
+      } catch (problem) {
+        error.textContent = problem.message;
+      } finally {
+        submit.disabled = false;
+        submit.textContent = 'Subir video';
+      }
+    });
+
+    document.getElementById('auth-switch').addEventListener('click', () => {
+      isRegister = !isRegister;
+      document.getElementById('auth-title').textContent = isRegister ? 'Crear cuenta' : 'Iniciar sesión';
+      document.getElementById('auth-submit').textContent = isRegister ? 'Registrarse' : 'Iniciar sesión';
+      document.getElementById('auth-switch').textContent = isRegister ? 'Ya tengo una cuenta' : 'Crear una cuenta';
+      document.getElementById('email-field').hidden = !isRegister;
+      document.getElementById('auth-error').textContent = '';
+    });
+
+    document.getElementById('auth-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      accessModeChosen = true;
+      const error = document.getElementById('auth-error');
+      const payload = {
+        username: document.getElementById('username').value.trim(),
+        password: document.getElementById('password').value,
+      };
+      if (isRegister) payload.email = document.getElementById('email').value.trim();
+
+      error.textContent = 'Conectando...';
+      try {
+        const response = await fetch(isRegister ? '/api/auth/register' : '/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          if (response.status === 409) {
+            document.getElementById('auth-error').innerHTML =
+              `${escapeHtml(data.error)} <button type="button" class="switch" id="go-login">Ir a iniciar sesión</button>`;
+            document.getElementById('go-login').addEventListener('click', () => {
+              document.getElementById('auth-switch').click();
+              document.getElementById('username').value =
+                document.getElementById('email').value.trim();
+              document.getElementById('password').focus();
+            });
+            return;
+          }
+          throw new Error(data.error || 'No se pudo continuar.');
+        }
+        showApp(data);
+      } catch (problem) {
+        error.textContent = problem.message;
+      }
+    });
+
+    document.getElementById('logout').addEventListener('click', () => {
+      accessModeChosen = true;
+      localStorage.removeItem('milotube_user');
+      currentUser = null;
+      channelPanel.hidden = true;
+      app.hidden = true;
+      auth.hidden = false;
+      document.getElementById('auth-error').textContent = '';
+      document.getElementById('auth-form').reset();
+    });
+
+    async function loadVideos() {
+      const container = document.getElementById('videos');
+      try {
+        const response = await fetch('/api/videos');
+        const videos = await response.json();
+        if (!videos.length) {
+          container.innerHTML = '<div class="empty">No hay videos disponibles.</div>';
+          return;
+        }
+        container.innerHTML = videos.map((video) => `
+          <article class="card" data-id="${video.id}">
+            <video controls preload="metadata" src="${video.video_url}"></video>
+            <div class="title">${escapeHtml(video.title)}</div>
+            <div class="meta">${escapeHtml(video.username)} · ${video.views || 0} vistas</div>                                                                                                                                    
+          </article>
+        `).join('');
+        container.querySelectorAll('.card').forEach((card) => {
+          card.querySelector('video').addEventListener('play', () => {
+            fetch('/api/videos/' + card.dataset.id + '/view', { method: 'POST' });
+          }, { once: true });
+        });
+      } catch (error) {
+        container.innerHTML = '<div class="empty">No se pudo conectar con MiloTube.</div>';
+      }
+    }
+    function escapeHtml(value) {
+      const element = document.createElement('div');
+      element.textContent = value || '';
+      return element.innerHTML;
+    }
+  </script>
+</body>
+</html>
